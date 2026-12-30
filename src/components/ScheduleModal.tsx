@@ -19,11 +19,14 @@ import { useApp } from '../context/AppContext';
 import { AGENT_CONFIG, isSupabaseConfigured } from '../lib/supabase';
 import {
   DEFAULT_ACTIVE_WEEKDAYS,
+  DEFAULT_SCHEDULE_MAP,
   fetchAgentSchedule,
   fetchUnavailableSlots,
+  generateSlotsForSchedule,
   insertAppointment,
   subscribeToCalendarSync,
 } from '../lib/supabaseService';
+import { AgentScheduleRow } from '../types';
 import {
   addCalendarDays,
   APPOINTMENT_DURATION_MINUTES,
@@ -47,15 +50,17 @@ import {
 import { buildWhatsAppUrl, formatHNL, formatUSD } from '../utils/format';
 import { SafeImage } from './SafeImage';
 
-const TIME_SLOTS = ['09:00 AM', '10:30 AM', '12:00 PM', '01:30 PM', '03:00 PM'];
-
-function findInitialAvailableDateISO(activeWeekdays: Set<number>): string {
+function findInitialAvailableDateISO(
+  activeWeekdays: Set<number>,
+  scheduleMap: Map<number, AgentScheduleRow>
+): string {
   const now = getHondurasNow();
   for (let offset = 0; offset <= MAX_BOOKING_DAYS_AHEAD; offset++) {
     const candidate = addCalendarDays(now.dateISO, offset);
     const weekday = getWeekdayForDateISO(candidate);
     if (!activeWeekdays.has(weekday)) continue;
-    const hasOpenTime = TIME_SLOTS.some((slot) => !isSlotTooSoonToday(candidate, slot, now));
+    const daySlots = generateSlotsForSchedule(scheduleMap.get(weekday));
+    const hasOpenTime = daySlots.some((slot) => !isSlotTooSoonToday(candidate, slot, now));
     if (hasOpenTime) return candidate;
   }
   return now.dateISO;
@@ -76,10 +81,13 @@ export const ScheduleModal: React.FC = () => {
   const [activeWeekdays, setActiveWeekdays] = useState<Set<number>>(
     () => new Set(DEFAULT_ACTIVE_WEEKDAYS)
   );
+  const [scheduleMap, setScheduleMap] = useState<Map<number, AgentScheduleRow>>(
+    () => new Map(DEFAULT_SCHEDULE_MAP)
+  );
   const [viewYear, setViewYear] = useState(() => getHondurasNow().year);
   const [viewMonth, setViewMonth] = useState(() => getHondurasNow().month); // 1-12
   const [selectedDateISO, setSelectedDateISO] = useState(() =>
-    findInitialAvailableDateISO(DEFAULT_ACTIVE_WEEKDAYS)
+    findInitialAvailableDateISO(DEFAULT_ACTIVE_WEEKDAYS, DEFAULT_SCHEDULE_MAP)
   );
   const [selectedSlot, setSelectedSlot] = useState<string>('');
   const [modality, setModality] = useState<'Presencial' | 'Videollamada'>('Presencial');
@@ -128,7 +136,7 @@ export const ScheduleModal: React.FC = () => {
     setSelectedSlot('');
     setFullDayBlockedDates(new Set());
 
-    const initDate = findInitialAvailableDateISO(DEFAULT_ACTIVE_WEEKDAYS);
+    const initDate = findInitialAvailableDateISO(DEFAULT_ACTIVE_WEEKDAYS, DEFAULT_SCHEDULE_MAP);
     const parsed = parseDateISO(initDate);
     setSelectedDateISO(initDate);
     setViewYear(parsed.year);
@@ -138,7 +146,8 @@ export const ScheduleModal: React.FC = () => {
       fetchAgentSchedule().then((config) => {
         if (cancelled) return;
         setActiveWeekdays(config.activeWeekdays);
-        const preferred = findInitialAvailableDateISO(config.activeWeekdays);
+        setScheduleMap(config.rowsByWeekday);
+        const preferred = findInitialAvailableDateISO(config.activeWeekdays, config.rowsByWeekday);
         const p = parseDateISO(preferred);
         setSelectedDateISO(preferred);
         setViewYear(p.year);
@@ -146,6 +155,7 @@ export const ScheduleModal: React.FC = () => {
       });
     } else {
       setActiveWeekdays(new Set(DEFAULT_ACTIVE_WEEKDAYS));
+      setScheduleMap(new Map(DEFAULT_SCHEDULE_MAP));
     }
 
     return () => {
@@ -229,16 +239,17 @@ export const ScheduleModal: React.FC = () => {
     return demoBusy;
   }, [remoteUnavailableKeys, appointments, selectedDateISO]);
 
-  // Compute slot availability combining RPC/demo busy slots + 2h advance rule for today (America/Tegucigalpa)
+  // Compute slot availability combining dynamic agent_schedule + RPC/demo busy slots + 2h advance rule for today
   const slotStates = useMemo(() => {
     const now = getHondurasNow();
     const weekday = getWeekdayForDateISO(selectedDateISO);
+    const daySlots = generateSlotsForSchedule(scheduleMap.get(weekday));
     const dateAllowed =
       isDateWithinBookingWindow(selectedDateISO, now).allowed &&
       activeWeekdays.has(weekday) &&
       !isSelectedFullDayBlocked;
 
-    return TIME_SLOTS.map((slot) => {
+    return daySlots.map((slot) => {
       const key = normalizeSlotKey(slot);
       const isBusy = unavailableSlotKeys.has(key);
       const isTooSoon = isSlotTooSoonToday(selectedDateISO, slot, now);
@@ -254,7 +265,7 @@ export const ScheduleModal: React.FC = () => {
         : null;
       return { slot, key, disabled, reason };
     });
-  }, [selectedDateISO, unavailableSlotKeys, activeWeekdays, isSelectedFullDayBlocked]);
+  }, [selectedDateISO, unavailableSlotKeys, activeWeekdays, scheduleMap, isSelectedFullDayBlocked]);
 
   // Keep selected slot valid if availability updates (e.g. Realtime or focus reload)
   useEffect(() => {
@@ -335,15 +346,12 @@ export const ScheduleModal: React.FC = () => {
 
     const remoteResult = await insertAppointment({
       propertyId: scheduleProperty.id,
-      propertyCode: scheduleProperty.code,
-      propertyTitle: scheduleProperty.title,
-      agentName: agentDisplayName,
       clientName: name.trim(),
       clientPhone: formattedPhone,
-      clientEmail: email.trim(),
+      clientEmail: email.trim() || undefined,
+      visitType: modality === 'Videollamada' ? 'virtual' : 'presencial',
       appointmentDate: selectedDateISO,
-      timeSlot: selectedSlot,
-      modality,
+      startTime: selectedSlot,
       notes: notes.trim(),
     });
 

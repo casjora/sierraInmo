@@ -15,7 +15,11 @@ import {
 import { useApp } from '../context/AppContext';
 import { CITIES } from '../data/properties';
 import { AGENT_CONFIG, isSupabaseConfigured } from '../lib/supabase';
-import { fetchPublicSearchRequests, insertPropertyRequest } from '../lib/supabaseService';
+import {
+  fetchPublicSearchRequests,
+  insertPropertyRequest,
+  operationToDb,
+} from '../lib/supabaseService';
 import { isValidHondurasPhone, normalizeHondurasPhone } from '../lib/timezone';
 import { BuyerRequest, PropertyCategory, TransactionType } from '../types';
 import { buildWhatsAppUrl, formatUSD } from '../utils/format';
@@ -98,11 +102,13 @@ export const SearchesPage: React.FC = () => {
     const result = await insertPropertyRequest({
       requestType: 'busqueda',
       title: form.title.trim(),
-      transaction: form.transaction,
-      category: form.category,
-      city: form.city,
-      budgetUSD: budgetUSD > 0 ? budgetUSD : undefined,
       description: form.description.trim(),
+      city: form.city,
+      operation: operationToDb(form.transaction),
+      budgetText:
+        budgetUSD > 0
+          ? `$${budgetUSD.toLocaleString('en-US')} USD${form.transaction === 'Alquiler' ? '/mes' : ''}`
+          : undefined,
       clientName: form.clientName.trim(),
       clientPhone: formattedPhone,
       clientEmail: form.clientEmail.trim() || undefined,
@@ -248,7 +254,9 @@ export const SearchesPage: React.FC = () => {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="rounded-full bg-[#DBE1FF] px-3 py-0.5 text-xs font-semibold text-[#0B3B6E]">
-                  {selected.transaction} · {selected.category}
+                  {isSupabaseConfigured
+                    ? selected.transaction
+                    : `${selected.transaction} · ${selected.category}`}
                 </span>
                 <h2 className="mt-2 font-display text-xl font-bold text-[#0F172A]">
                   {selected.title}
@@ -275,7 +283,9 @@ export const SearchesPage: React.FC = () => {
               <div>
                 <p className="text-[#565E74]">Presupuesto ref.</p>
                 <p className="mt-0.5 font-mono font-semibold text-[#0B3B6E]">
-                  {selected.budgetUSD > 0
+                  {selected.budgetText
+                    ? selected.budgetText
+                    : selected.budgetUSD > 0
                     ? `${formatUSD(selected.budgetUSD)} USD${
                         selected.transaction === 'Alquiler' ? '/mes' : ''
                       }`
@@ -290,9 +300,11 @@ export const SearchesPage: React.FC = () => {
 
             <p className="mt-4 text-sm leading-relaxed text-[#565E74]">{selected.description}</p>
 
-            <div className="mt-5 border-t border-[#DFE2ED] pt-4 text-xs text-[#565E74]">
-              Solicitado por: <strong className="text-[#0F172A]">{selected.clientName}</strong>
-            </div>
+            {!isSupabaseConfigured && (
+              <div className="mt-5 border-t border-[#DFE2ED] pt-4 text-xs text-[#565E74]">
+                Solicitado por: <strong className="text-[#0F172A]">{selected.clientName}</strong>
+              </div>
+            )}
 
             <a
               href={buildWhatsAppUrl(

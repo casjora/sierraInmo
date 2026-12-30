@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { Session } from '@supabase/supabase-js';
 import {
   Appointment,
   BuyerRequest,
@@ -10,14 +11,19 @@ import {
 import { INITIAL_PROPERTIES } from '../data/properties';
 import { INITIAL_REQUESTS } from '../data/requests';
 import { INITIAL_APPOINTMENTS, INITIAL_USERS } from '../data/users';
+import { AGENT_CONFIG, isSupabaseConfigured, supabase } from '../lib/supabase';
+import { fetchActiveProperties } from '../lib/supabaseService';
 
 interface AppContextValue {
   properties: Property[];
+  refreshProperties: () => Promise<void>;
   requests: BuyerRequest[];
   users: User[];
   appointments: Appointment[];
   ownerLeads: OwnerLead[];
   currentUser: User | null;
+  authSession: Session | null;
+  authReady: boolean;
   exchangeRate: number;
   setExchangeRate: (rate: number) => void;
 
@@ -40,7 +46,7 @@ interface AppContextValue {
   // Actions
   loginAsRole: (role: UserRole) => void;
   loginWithEmail: (email: string) => boolean;
-  logout: () => void;
+  logout: () => Promise<void>;
   addAppointment: (apt: Omit<Appointment, 'id' | 'createdAt' | 'status'>) => Appointment;
   updateAppointmentStatus: (id: string, status: Appointment['status']) => void;
   addBuyerRequest: (req: Omit<BuyerRequest, 'id' | 'createdAt'>) => void;
@@ -71,9 +77,23 @@ function loadFromStorage<T>(key: string, fallback: T): T {
   }
 }
 
+function sessionToUser(session: Session | null): User | null {
+  if (!session?.user) return null;
+  const email = session.user.email || '';
+  return {
+    id: session.user.id,
+    name: AGENT_CONFIG.name || email.split('@')[0] || 'Asesor',
+    email,
+    phone: `+${AGENT_CONFIG.whatsapp}`,
+    role: 'dueno',
+    title: 'Administrador · Sierra Inmobiliaria',
+    active: true,
+  };
+}
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [properties, setProperties] = useState<Property[]>(() =>
-    loadFromStorage(STORAGE_KEYS.properties, INITIAL_PROPERTIES)
+    isSupabaseConfigured ? [] : loadFromStorage(STORAGE_KEYS.properties, INITIAL_PROPERTIES)
   );
   const [requests, setRequests] = useState<BuyerRequest[]>(() =>
     loadFromStorage(STORAGE_KEYS.requests, INITIAL_REQUESTS)
@@ -87,8 +107,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [ownerLeads, setOwnerLeads] = useState<OwnerLead[]>(() =>
     loadFromStorage(STORAGE_KEYS.leads, [])
   );
+  const [authSession, setAuthSession] = useState<Session | null>(null);
+  const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [currentUser, setCurrentUser] = useState<User | null>(() =>
-    loadFromStorage(STORAGE_KEYS.currentUser, null)
+    isSupabaseConfigured ? null : loadFromStorage(STORAGE_KEYS.currentUser, null)
   );
   const [exchangeRate, setExchangeRate] = useState<number>(() =>
     loadFromStorage(STORAGE_KEYS.rate, 25.4)
@@ -100,23 +122,79 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [ownerModalOpen, setOwnerModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
+  const refreshProperties = useCallback(async () => {
+    if (!isSupabaseConfigured) return;
+    const { data, error } = await fetchActiveProperties();
+    if (!error && data) {
+      setProperties(data.length > 0 ? data : INITIAL_PROPERTIES);
+    } else if (error) {
+      setProperties(INITIAL_PROPERTIES);
+    }
+  }, []);
+
+  // Load live properties from Supabase when configured
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(users));
+    if (!isSupabaseConfigured) return;
+    refreshProperties();
+  }, [refreshProperties]);
+
+  // Listen to real Supabase Auth session state
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) {
+      setAuthReady(true);
+      return;
+    }
+
+    let mounted = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      setAuthSession(data.session);
+      setCurrentUser(sessionToUser(data.session));
+      setAuthReady(true);
+    });
+
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!mounted) return;
+      setAuthSession(nextSession);
+      setCurrentUser(sessionToUser(nextSession));
+      setAuthReady(true);
+    });
+
+    return () => {
+      mounted = false;
+      subscription.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(users));
+    }
   }, [users]);
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.appointments, JSON.stringify(appointments));
+    if (!isSupabaseConfigured) {
+      localStorage.setItem(STORAGE_KEYS.appointments, JSON.stringify(appointments));
+    }
   }, [appointments]);
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.requests, JSON.stringify(requests));
+    if (!isSupabaseConfigured) {
+      localStorage.setItem(STORAGE_KEYS.requests, JSON.stringify(requests));
+    }
   }, [requests]);
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.leads, JSON.stringify(ownerLeads));
+    if (!isSupabaseConfigured) {
+      localStorage.setItem(STORAGE_KEYS.leads, JSON.stringify(ownerLeads));
+    }
   }, [ownerLeads]);
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.properties, JSON.stringify(properties));
+    if (!isSupabaseConfigured) {
+      localStorage.setItem(STORAGE_KEYS.properties, JSON.stringify(properties));
+    }
   }, [properties]);
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(currentUser));
+    if (!isSupabaseConfigured) {
+      localStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(currentUser));
+    }
   }, [currentUser]);
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.rate, JSON.stringify(exchangeRate));
@@ -136,6 +214,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const loginAsRole = (role: UserRole) => {
+    if (isSupabaseConfigured) return;
     const found = users.find((u) => u.role === role);
     if (found) {
       setCurrentUser(found);
@@ -144,6 +223,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const loginWithEmail = (email: string) => {
+    if (isSupabaseConfigured) return false;
     const found = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
     if (found) {
       setCurrentUser(found);
@@ -153,7 +233,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return false;
   };
 
-  const logout = () => setCurrentUser(null);
+  const logout = async () => {
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut();
+      setAuthSession(null);
+      setCurrentUser(null);
+      return;
+    }
+    setCurrentUser(null);
+  };
 
   const addAppointment = (apt: Omit<Appointment, 'id' | 'createdAt' | 'status'>) => {
     const newApt: Appointment = {
@@ -230,11 +318,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <AppContext.Provider
       value={{
         properties,
+        refreshProperties,
         requests,
         users,
         appointments,
         ownerLeads,
         currentUser,
+        authSession,
+        authReady,
         exchangeRate,
         setExchangeRate,
         compareIds,

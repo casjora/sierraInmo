@@ -3,6 +3,7 @@ import {
   Building2,
   CalendarDays,
   CheckCircle2,
+  Loader2,
   LogOut,
   Plus,
   ShieldCheck,
@@ -10,12 +11,16 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import { SupabaseAdminDashboard } from '../components/admin/SupabaseAdminDashboard';
 import { useApp } from '../context/AppContext';
+import { isSupabaseConfigured } from '../lib/supabase';
 import { ROLE_LABELS, formatUSD } from '../utils/format';
 
 export const PanelPage: React.FC = () => {
   const {
     currentUser,
+    authSession,
+    authReady,
     setAuthModalOpen,
     logout,
     appointments,
@@ -35,6 +40,15 @@ export const PanelPage: React.FC = () => {
     title: 'Asesor Inmobiliario',
   });
 
+  if (!authReady) {
+    return (
+      <div className="mx-auto flex max-w-xl items-center justify-center gap-2 px-4 py-24 text-sm text-[#565E74]">
+        <Loader2 className="h-5 w-5 animate-spin text-[#155EEF]" />
+        Verificando sesión...
+      </div>
+    );
+  }
+
   if (!currentUser) {
     return (
       <div className="mx-auto max-w-xl px-4 py-20 text-center">
@@ -42,21 +56,28 @@ export const PanelPage: React.FC = () => {
           <ShieldCheck className="h-7 w-7" />
         </div>
         <h1 className="mt-4 font-display text-2xl font-bold text-[#0F172A]">
-          Panel de Citas y Administración
+          {isSupabaseConfigured
+            ? 'Panel de Administración'
+            : 'Panel de Citas y Administración'}
         </h1>
         <p className="mt-2 text-sm text-[#565E74]">
-          Inicia sesión con un rol demo (Admin Creador, Dueño Luis López, Agente o Usuario) para
-          gestionar citas y equipo comercial.
+          {isSupabaseConfigured
+            ? 'Inicia sesión con tu cuenta de asesor registrada en Supabase Auth para gestionar citas, solicitudes, propiedades y horarios.'
+            : 'Inicia sesión con un rol demo (Admin Creador, Dueño Luis López, Agente o Usuario) para gestionar citas y equipo comercial.'}
         </p>
         <button
           type="button"
           onClick={() => setAuthModalOpen(true)}
           className="mt-6 rounded-lg bg-[#0B3B6E] px-6 py-3 text-sm font-semibold text-white hover:bg-[#082C54]"
         >
-          Seleccionar rol e ingresar
+          {isSupabaseConfigured ? 'Iniciar sesión como asesor' : 'Seleccionar rol e ingresar'}
         </button>
       </div>
     );
+  }
+
+  if (isSupabaseConfigured && authSession) {
+    return <SupabaseAdminDashboard />;
   }
 
   const canManageTeam = currentUser.role === 'admin' || currentUser.role === 'dueno';

@@ -24,8 +24,8 @@ export const isSupabaseConfigured = hasValidUrl && !isPlaceholder(rawAnonKey);
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(rawUrl, rawAnonKey, {
       auth: {
-        persistSession: false,
-        autoRefreshToken: false,
+        persistSession: true,
+        autoRefreshToken: true,
       },
     })
   : null;

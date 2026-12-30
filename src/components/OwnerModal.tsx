@@ -3,7 +3,7 @@ import { AlertCircle, Building2, CheckCircle2, Loader2, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CITIES } from '../data/properties';
 import { AGENT_CONFIG, isSupabaseConfigured } from '../lib/supabase';
-import { insertPropertyRequest } from '../lib/supabaseService';
+import { insertPropertyRequest, operationToDb } from '../lib/supabaseService';
 import { isValidHondurasPhone, normalizeHondurasPhone } from '../lib/timezone';
 import { PropertyCategory, TransactionType } from '../types';
 
@@ -54,14 +54,13 @@ export const OwnerModal: React.FC = () => {
     const result = await insertPropertyRequest({
       requestType: 'vender_alquilar',
       title: `${form.transaction === 'Venta' ? 'Vender' : 'Alquilar'} ${form.category} en ${form.city}`,
-      transaction: form.transaction,
-      category: form.category,
-      city: form.city,
-      budgetUSD: estimatedPrice,
       description: form.description.trim(),
+      city: form.city,
+      operation: operationToDb(form.transaction),
+      budgetText: estimatedPrice ? `$${estimatedPrice.toLocaleString('en-US')} USD` : undefined,
       clientName: ownerName,
       clientPhone: formattedPhone,
-      clientEmail: form.email.trim(),
+      clientEmail: form.email.trim() || undefined,
     });
     setSubmitting(false);
 
