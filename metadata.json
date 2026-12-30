@@ -1,0 +1,6 @@
+{
+  "name": "Sierra Inmobiliaria Honduras",
+  "description": "Portal inmobiliario modular de Sierra Consultoría Inmobiliaria para comprar, alquilar y agendar visitas a propiedades en Honduras.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

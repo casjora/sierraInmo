@@ -1,0 +1,108 @@
+import { BuyerRequest } from '../types';
+
+export const INITIAL_REQUESTS: BuyerRequest[] = [
+  {
+    id: 'req-1',
+    title: 'Compra casa en Residencial del Campo',
+    transaction: 'Venta',
+    category: 'Casa',
+    city: 'Tegucigalpa',
+    budgetUSD: 280000,
+    description:
+      'Familia busca casa de 3 o 4 habitaciones con patio amplio, circuito cerrado y cisterna. Preferiblemente con crédito bancario preaprobado.',
+    clientName: 'Familia Morales',
+    clientPhone: '+504 9912-4401',
+    createdAt: '28 Dic 2026',
+  },
+  {
+    id: 'req-2',
+    title: 'Búsqueda de Terreno en Santa Lucía',
+    transaction: 'Venta',
+    category: 'Terreno',
+    city: 'Santa Lucía',
+    budgetUSD: 120000,
+    description:
+      'Se requiere lote entre 800 y 1,200 v² con acceso pavimentado, agua potable y vista panorámica para residencia de descanso.',
+    clientName: 'Ing. Daniel Pineda',
+    clientPhone: '+504 9831-7720',
+    createdAt: '26 Dic 2026',
+  },
+  {
+    id: 'req-3',
+    title: 'Alquiler apartamento en Lomas del Guijarro',
+    transaction: 'Alquiler',
+    category: 'Apartamento',
+    city: 'Tegucigalpa',
+    budgetUSD: 1900,
+    description:
+      'Ejecutivo solicita apartamento amueblado de 2 habitaciones con 2 parqueos techados y seguridad 24/7. Contrato mínimo 12 meses.',
+    clientName: 'Sofía Alvarenga',
+    clientPhone: '+504 9750-1122',
+    createdAt: '24 Dic 2026',
+  },
+  {
+    id: 'req-4',
+    title: 'Local comercial en Comayagua',
+    transaction: 'Alquiler',
+    category: 'Local',
+    city: 'Comayagua',
+    budgetUSD: 1600,
+    description:
+      'Clínica dental busca local en planta baja de 110 a 150 m² con estacionamiento para clientes cerca del corredor hacia Palmerola.',
+    clientName: 'Dr. Héctor Zavala',
+    clientPhone: '+504 9644-8890',
+    createdAt: '22 Dic 2026',
+  },
+  {
+    id: 'req-5',
+    title: 'Compra casa en Río de Piedras, SPS',
+    transaction: 'Venta',
+    category: 'Casa',
+    city: 'San Pedro Sula',
+    budgetUSD: 350000,
+    description:
+      'Inversionista busca residencia moderna de 4 dormitorios con estudio y área social para entrega inmediata en circuito privado.',
+    clientName: 'Grupo Inversiones Norte',
+    clientPhone: '+504 9511-3030',
+    createdAt: '19 Dic 2026',
+  },
+  {
+    id: 'req-6',
+    title: 'Bodega industrial en Anillo Periférico',
+    transaction: 'Alquiler',
+    category: 'Bodega',
+    city: 'San Pedro Sula',
+    budgetUSD: 4000,
+    description:
+      'Distribuidora solicita bodega de 600 m² con andén de carga, altura libre de 8 metros y patio de maniobras para furgones.',
+    clientName: 'Logística Sula S.A.',
+    clientPhone: '+504 9400-5678',
+    createdAt: '17 Dic 2026',
+  },
+  {
+    id: 'req-7',
+    title: 'Oficina corporativa en Los Próceres',
+    transaction: 'Alquiler',
+    category: 'Oficina',
+    city: 'Tegucigalpa',
+    budgetUSD: 2500,
+    description:
+      'Firma legal busca oficina lista para ocupar de 160 m², sala de juntas y 4 estacionamientos asignados con acceso a lobby.',
+    clientName: 'Bufete Aguilar & Asociados',
+    clientPhone: '+504 9322-1984',
+    createdAt: '14 Dic 2026',
+  },
+  {
+    id: 'req-8',
+    title: 'Casa de descanso en Valle de Ángeles',
+    transaction: 'Venta',
+    category: 'Casa',
+    city: 'Valle de Ángeles',
+    budgetUSD: 240000,
+    description:
+      'Comprador busca propiedad de 3 habitaciones rodeada de pinos, con terraza social, chimenea y terreno mayor a 500 v².',
+    clientName: 'Carlos & Elena Reyes',
+    clientPhone: '+504 9288-4510',
+    createdAt: '11 Dic 2026',
+  },
+];
